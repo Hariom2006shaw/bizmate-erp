@@ -24,6 +24,7 @@ import {
 import { Textarea } from '@/components/ui/textarea'
 import { Plus, Trash2, Save, Send, MessageCircle, ArrowLeft } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { useAuth } from '@/lib/auth-context'
 import { formatCurrency, generateInvoiceNumber, TAX_RATES } from '@/lib/constants'
 import type { Tables } from '@/types/database'
 import { useInvoiceStore } from '@/store/invoice-store'
@@ -31,6 +32,7 @@ import { toast } from 'sonner'
 import Link from 'next/link'
 
 export default function CreateInvoicePage() {
+  const { user } = useAuth()
   const [parties, setParties] = useState<Tables<'parties'>[]>([])
   const [allItems, setAllItems] = useState<Tables<'items'>[]>([])
   const [invoiceNumber, setInvoiceNumber] = useState('')
