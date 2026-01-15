@@ -1,11 +1,12 @@
 'use client'
 
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react'
 import { DashboardLayout } from '@/components/layout'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
+import { Checkbox } from '@/components/ui/checkbox'
 import {
   Select,
   SelectContent,
@@ -21,50 +22,90 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table'
+import {
+  Command,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from '@/components/ui/command'
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@/components/ui/popover'
 import { Textarea } from '@/components/ui/textarea'
-import { Plus, Trash2, Save, Send, MessageCircle, ArrowLeft } from 'lucide-react'
+import { Plus, Trash2, Save, Send, MessageCircle, ArrowLeft, Search, Package } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/lib/auth-context'
-import { formatCurrency, generateInvoiceNumber, TAX_RATES } from '@/lib/constants'
+import { formatCurrency, generateInvoiceNumber, TAX_RATES, UNITS } from '@/lib/constants'
 import type { Tables } from '@/types/database'
-import { useInvoiceStore } from '@/store/invoice-store'
 import { toast } from 'sonner'
 import Link from 'next/link'
+import { useRouter } from 'next/navigation'
+
+interface InvoiceLineItem {
+  id: string
+  item_id: string | null
+  item_name: string
+  hsn_code: string
+  quantity: number
+  unit: string
+  rate: number
+  discount: number
+  discount_type: 'percentage' | 'amount'
+  tax_rate: number
+  saveToInventory: boolean
+  stock_available?: number
+}
+
+const generateId = () => `line-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`
+
+const calculateLineTotal = (item: InvoiceLineItem) => {
+  const baseAmount = item.quantity * item.rate
+  const discountValue = item.discount_type === 'percentage' 
+    ? (baseAmount * item.discount) / 100 
+    : item.discount
+  const taxableAmount = baseAmount - discountValue
+  const taxAmount = (taxableAmount * item.tax_rate) / 100
+  return taxableAmount + taxAmount
+}
+
+const calculateLineTax = (item: InvoiceLineItem, isInterState: boolean) => {
+  const baseAmount = item.quantity * item.rate
+  const discountValue = item.discount_type === 'percentage' 
+    ? (baseAmount * item.discount) / 100 
+    : item.discount
+  const taxableAmount = baseAmount - discountValue
+  const taxAmount = (taxableAmount * item.tax_rate) / 100
+  
+  if (isInterState) {
+    return { cgst: 0, sgst: 0, igst: taxAmount }
+  }
+  return { cgst: taxAmount / 2, sgst: taxAmount / 2, igst: 0 }
+}
 
 export default function CreateInvoicePage() {
   const { user } = useAuth()
+  const router = useRouter()
   const [parties, setParties] = useState<Tables<'parties'>[]>([])
-  const [allItems, setAllItems] = useState<Tables<'items'>[]>([])
+  const [inventoryItems, setInventoryItems] = useState<Tables<'items'>[]>([])
   const [invoiceNumber, setInvoiceNumber] = useState('')
   const [isSaving, setIsSaving] = useState(false)
-  
-  const {
-    items,
-    party,
-    invoiceDate,
-    dueDate,
-    notes,
-    terms,
-    addItem,
-    updateItem,
-    removeItem,
-    setParty,
-    setInvoiceDate,
-    setDueDate,
-    setNotes,
-    setTerms,
-    clearCart,
-    getSubtotal,
-    getTaxBreakdown,
-    getGrandTotal,
-    businessStateCode,
-  } = useInvoiceStore()
+  const [selectedParty, setSelectedParty] = useState<Tables<'parties'> | null>(null)
+  const [invoiceDate, setInvoiceDate] = useState(new Date().toISOString().split('T')[0])
+  const [dueDate, setDueDate] = useState<string | null>(null)
+  const [notes, setNotes] = useState('')
+  const [terms, setTerms] = useState('')
+  const [lineItems, setLineItems] = useState<InvoiceLineItem[]>([])
+  const businessStateCode = '27'
 
-  const inputRefs = useRef<(HTMLInputElement | null)[][]>([])
+  const searchInputRefs = useRef<(HTMLInputElement | null)[]>([])
 
   useEffect(() => {
     fetchParties()
-    fetchItems()
+    fetchInventoryItems()
     generateNumber()
   }, [])
 
@@ -77,13 +118,13 @@ export default function CreateInvoicePage() {
     setParties(data || [])
   }
 
-  async function fetchItems() {
+  async function fetchInventoryItems() {
     const { data } = await supabase
       .from('items')
       .select('*')
       .eq('is_active', true)
       .order('name')
-    setAllItems(data || [])
+    setInventoryItems(data || [])
   }
 
   async function generateNumber() {
@@ -96,105 +137,186 @@ export default function CreateInvoicePage() {
 
   const handlePartyChange = (partyId: string) => {
     const selected = parties.find((p) => p.id === partyId)
-    setParty(selected || null)
+    setSelectedParty(selected || null)
   }
 
-  const handleAddItem = () => {
-    addItem({
+  const handleAddLine = () => {
+    const newLine: InvoiceLineItem = {
+      id: generateId(),
       item_id: null,
       item_name: '',
       hsn_code: '',
-      batch_id: null,
       quantity: 1,
       unit: 'PCS',
       rate: 0,
       discount: 0,
       discount_type: 'amount',
-      tax_rate: 0,
+      tax_rate: 18,
+      saveToInventory: false,
+    }
+    setLineItems([...lineItems, newLine])
+    setTimeout(() => {
+      const idx = lineItems.length
+      searchInputRefs.current[idx]?.focus()
+    }, 100)
+  }
+
+  const handleRemoveLine = (id: string) => {
+    setLineItems(lineItems.filter((line) => line.id !== id))
+  }
+
+  const handleLineChange = (id: string, updates: Partial<InvoiceLineItem>) => {
+    setLineItems(lineItems.map((line) => 
+      line.id === id ? { ...line, ...updates } : line
+    ))
+  }
+
+  const handleSelectInventoryItem = (lineId: string, inventoryItem: Tables<'items'>) => {
+    handleLineChange(lineId, {
+      item_id: inventoryItem.id,
+      item_name: inventoryItem.name,
+      hsn_code: inventoryItem.hsn_code || '',
+      rate: inventoryItem.sale_price,
+      tax_rate: inventoryItem.tax_rate,
+      unit: inventoryItem.unit,
+      stock_available: inventoryItem.stock_quantity,
+      saveToInventory: false,
     })
   }
 
-  const handleItemSelect = (index: number, itemId: string) => {
-    const selected = allItems.find((i) => i.id === itemId)
-    if (selected && items[index]) {
-      updateItem(items[index].id, {
-        item_id: selected.id,
-        item_name: selected.name,
-        hsn_code: selected.hsn_code || '',
-        rate: selected.sale_price,
-        tax_rate: selected.tax_rate,
-        unit: selected.unit,
+  const handleItemNameChange = (lineId: string, value: string) => {
+    const line = lineItems.find((l) => l.id === lineId)
+    if (line?.item_id) {
+      handleLineChange(lineId, { 
+        item_id: null, 
+        item_name: value,
+        hsn_code: '',
+        rate: 0,
+        tax_rate: 18,
+        stock_available: undefined,
       })
+    } else {
+      handleLineChange(lineId, { item_name: value })
     }
   }
 
-  const handleKeyDown = useCallback((e: React.KeyboardEvent, rowIndex: number, colIndex: number) => {
-    if (e.key === 'Enter' || e.key === 'Tab') {
-      e.preventDefault()
-      const cols = 5
-      const nextCol = (colIndex + 1) % cols
-      const nextRow = nextCol === 0 ? rowIndex + 1 : rowIndex
+  const isInterState = selectedParty?.state_code !== businessStateCode
 
-      if (nextRow >= items.length && nextCol === 0) {
-        handleAddItem()
-        setTimeout(() => {
-          inputRefs.current[nextRow]?.[0]?.focus()
-        }, 100)
-      } else if (inputRefs.current[nextRow]?.[nextCol]) {
-        inputRefs.current[nextRow][nextCol]?.focus()
+  const calculations = useMemo(() => {
+    let subtotal = 0
+    let cgst = 0
+    let sgst = 0
+    let igst = 0
+
+    lineItems.forEach((item) => {
+      const baseAmount = item.quantity * item.rate
+      const discountValue = item.discount_type === 'percentage' 
+        ? (baseAmount * item.discount) / 100 
+        : item.discount
+      const taxableAmount = baseAmount - discountValue
+      subtotal += taxableAmount
+      
+      const tax = calculateLineTax(item, isInterState)
+      cgst += tax.cgst
+      sgst += tax.sgst
+      igst += tax.igst
+    })
+
+    const grandTotal = subtotal + cgst + sgst + igst
+    const roundOff = Math.round(grandTotal) - grandTotal
+
+    return { subtotal, cgst, sgst, igst, grandTotal, roundOff }
+  }, [lineItems, isInterState])
+
+  const validateInvoice = () => {
+    if (!selectedParty) {
+      toast.error('Please select a party')
+      return false
+    }
+    if (lineItems.length === 0) {
+      toast.error('Please add at least one item')
+      return false
+    }
+    for (const item of lineItems) {
+      if (!item.item_name.trim()) {
+        toast.error('Please fill in all item names')
+        return false
+      }
+      if (item.quantity <= 0) {
+        toast.error(`Quantity must be greater than 0 for ${item.item_name}`)
+        return false
+      }
+      if (item.rate < 0) {
+        toast.error(`Rate cannot be negative for ${item.item_name}`)
+        return false
       }
     }
-  }, [items.length])
-
-  const setInputRef = (rowIndex: number, colIndex: number, el: HTMLInputElement | null) => {
-    if (!inputRefs.current[rowIndex]) {
-      inputRefs.current[rowIndex] = []
-    }
-    inputRefs.current[rowIndex][colIndex] = el
+    return true
   }
 
-  const subtotal = getSubtotal()
-  const { cgst, sgst, igst } = getTaxBreakdown()
-  const grandTotal = getGrandTotal()
-  const isInterState = party?.state_code !== businessStateCode
-
   const handleSave = async (status: 'draft' | 'sent' = 'draft') => {
-    if (!party) {
-      toast.error('Please select a party')
-      return
-    }
-    if (items.length === 0) {
-      toast.error('Please add at least one item')
-      return
-    }
+    if (!validateInvoice()) return
 
     setIsSaving(true)
 
     try {
-      const invoiceData = {
-          invoice_number: invoiceNumber,
-          invoice_type: 'sales' as const,
-          party_id: party.id,
-          party_name: party.name,
-          party_address: party.billing_address,
-          party_gst: party.gst_number,
-          party_state: party.state,
-          party_state_code: party.state_code,
-          invoice_date: invoiceDate,
-          due_date: dueDate,
-          subtotal,
-          cgst_amount: cgst,
-          sgst_amount: sgst,
-          igst_amount: igst,
-          total_tax: cgst + sgst + igst,
-          round_off: Math.round(grandTotal) - grandTotal,
-          grand_total: Math.round(grandTotal),
-          balance_due: Math.round(grandTotal),
-          notes,
-          terms,
-          status,
+      const newItemsToCreate = lineItems.filter(
+        (item) => !item.item_id && item.saveToInventory && item.item_name.trim()
+      )
+      const createdItemsMap: Record<string, string> = {}
+
+      if (newItemsToCreate.length > 0) {
+        const newItems = newItemsToCreate.map((item) => ({
+          name: item.item_name,
+          hsn_code: item.hsn_code || null,
+          unit: item.unit,
+          sale_price: item.rate,
+          purchase_price: item.rate * 0.8,
+          tax_rate: item.tax_rate,
+          stock_quantity: 0,
+          low_stock_alert: 10,
           user_id: user?.id,
-        }
+        }))
+
+        const { data: createdItems, error: createError } = await supabase
+          .from('items')
+          .insert(newItems)
+          .select()
+
+        if (createError) throw createError
+
+        createdItems?.forEach((created, idx) => {
+          const originalItem = newItemsToCreate[idx]
+          createdItemsMap[originalItem.id] = created.id
+        })
+
+        toast.success(`${createdItems?.length} new item(s) added to inventory`)
+      }
+
+      const invoiceData = {
+        invoice_number: invoiceNumber,
+        invoice_type: 'sales' as const,
+        party_id: selectedParty!.id,
+        party_name: selectedParty!.name,
+        party_address: selectedParty!.billing_address,
+        party_gst: selectedParty!.gst_number,
+        party_state: selectedParty!.state,
+        party_state_code: selectedParty!.state_code,
+        invoice_date: invoiceDate,
+        due_date: dueDate,
+        subtotal: calculations.subtotal,
+        cgst_amount: calculations.cgst,
+        sgst_amount: calculations.sgst,
+        igst_amount: calculations.igst,
+        total_tax: calculations.cgst + calculations.sgst + calculations.igst,
+        round_off: calculations.roundOff,
+        grand_total: Math.round(calculations.grandTotal),
+        balance_due: Math.round(calculations.grandTotal),
+        notes,
+        terms,
+        status,
+        user_id: user?.id,
+      }
 
       const { data: invoice, error: invoiceError } = await supabase
         .from('invoices')
@@ -204,9 +326,12 @@ export default function CreateInvoicePage() {
 
       if (invoiceError) throw invoiceError
 
-      const invoiceItems = items.map((item) => ({
+      const invoiceItemsData = lineItems.map((item) => {
+        const tax = calculateLineTax(item, isInterState)
+        const finalItemId = createdItemsMap[item.id] || item.item_id
+        return {
           invoice_id: invoice.id,
-          item_id: item.item_id,
+          item_id: finalItemId,
           item_name: item.item_name,
           hsn_code: item.hsn_code,
           quantity: item.quantity,
@@ -215,22 +340,55 @@ export default function CreateInvoicePage() {
           discount: item.discount,
           discount_type: item.discount_type,
           tax_rate: item.tax_rate,
-          cgst_amount: item.cgst_amount,
-          sgst_amount: item.sgst_amount,
-          igst_amount: item.igst_amount,
-          total: item.total,
+          cgst_amount: tax.cgst,
+          sgst_amount: tax.sgst,
+          igst_amount: tax.igst,
+          total: calculateLineTotal(item),
           user_id: user?.id,
-        }))
+        }
+      })
 
       const { error: itemsError } = await supabase
         .from('invoice_items')
-        .insert(invoiceItems)
+        .insert(invoiceItemsData)
 
       if (itemsError) throw itemsError
 
+      const itemsToDecrement = lineItems.filter((item) => item.item_id || createdItemsMap[item.id])
+      
+      for (const item of itemsToDecrement) {
+        const itemId = createdItemsMap[item.id] || item.item_id
+        if (!itemId) continue
+
+        const { error: updateError } = await supabase.rpc('decrement_stock', {
+          p_item_id: itemId,
+          p_quantity: item.quantity,
+        })
+
+        if (updateError) {
+          const { error: fallbackError } = await supabase
+            .from('items')
+            .update({ 
+              stock_quantity: Math.max(0, (item.stock_available || 0) - item.quantity) 
+            })
+            .eq('id', itemId)
+          
+          if (fallbackError) {
+            console.error('Failed to update stock for item:', itemId, fallbackError)
+          }
+        }
+      }
+
       toast.success(`Invoice ${status === 'sent' ? 'created and sent' : 'saved'} successfully!`)
-      clearCart()
+      
+      setLineItems([])
+      setSelectedParty(null)
+      setNotes('')
+      setTerms('')
       generateNumber()
+      fetchInventoryItems()
+      
+      router.push('/dashboard/invoices')
     } catch (error) {
       toast.error('Failed to save invoice')
       console.error(error)
@@ -240,12 +398,12 @@ export default function CreateInvoicePage() {
   }
 
   const handleWhatsAppShare = () => {
-    if (!party?.phone) {
+    if (!selectedParty?.phone) {
       toast.error('Party phone number not available')
       return
     }
-    const message = `Dear ${party.name},\n\nYour invoice ${invoiceNumber} for ${formatCurrency(Math.round(grandTotal))} has been generated.\n\nThank you for your business!\n\n- BizMate`
-    const url = `https://wa.me/91${party.phone}?text=${encodeURIComponent(message)}`
+    const message = `Dear ${selectedParty.name},\n\nYour invoice ${invoiceNumber} for ${formatCurrency(Math.round(calculations.grandTotal))} has been generated.\n\nThank you for your business!\n\n- BizMate`
+    const url = `https://wa.me/91${selectedParty.phone}?text=${encodeURIComponent(message)}`
     window.parent.postMessage({ type: "OPEN_EXTERNAL_URL", data: { url } }, "*")
   }
 
@@ -282,7 +440,7 @@ export default function CreateInvoicePage() {
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="space-y-2">
                   <Label>Party *</Label>
-                  <Select value={party?.id || ''} onValueChange={handlePartyChange}>
+                  <Select value={selectedParty?.id || ''} onValueChange={handlePartyChange}>
                     <SelectTrigger>
                       <SelectValue placeholder="Select party" />
                     </SelectTrigger>
@@ -294,11 +452,11 @@ export default function CreateInvoicePage() {
                       ))}
                     </SelectContent>
                   </Select>
-                  {party && (
+                  {selectedParty && (
                     <div className="text-xs text-muted-foreground mt-1">
-                      {party.billing_address && <p>{party.billing_address}</p>}
-                      <p>{party.city && `${party.city}, `}{party.state} ({party.state_code})</p>
-                      {party.gst_number && <p>GSTIN: {party.gst_number}</p>}
+                      {selectedParty.billing_address && <p>{selectedParty.billing_address}</p>}
+                      <p>{selectedParty.city && `${selectedParty.city}, `}{selectedParty.state} ({selectedParty.state_code})</p>
+                      {selectedParty.gst_number && <p>GSTIN: {selectedParty.gst_number}</p>}
                     </div>
                   )}
                 </div>
@@ -327,7 +485,7 @@ export default function CreateInvoicePage() {
                 <Table>
                   <TableHeader>
                     <TableRow>
-                      <TableHead className="w-[250px]">Item</TableHead>
+                      <TableHead className="w-[280px]">Item</TableHead>
                       <TableHead className="w-[80px]">Qty</TableHead>
                       <TableHead className="w-[100px]">Rate</TableHead>
                       <TableHead className="w-[80px]">Tax %</TableHead>
@@ -336,101 +494,150 @@ export default function CreateInvoicePage() {
                     </TableRow>
                   </TableHeader>
                   <TableBody>
-                    {items.map((item, index) => (
-                      <TableRow key={item.id}>
-                        <TableCell>
-                          <Select
-                            value={item.item_id || 'custom'}
-                            onValueChange={(v) => v !== 'custom' && handleItemSelect(index, v)}
-                          >
-                            <SelectTrigger className="w-full">
-                              <SelectValue placeholder="Select item" />
-                            </SelectTrigger>
-                            <SelectContent>
-                              <SelectItem value="custom">Custom Item</SelectItem>
-                              {allItems.map((i) => (
-                                <SelectItem key={i.id} value={i.id}>
-                                  {i.name} ({formatCurrency(i.sale_price)})
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                          {!item.item_id && (
-                            <Input
-                              className="mt-1"
-                              placeholder="Item name"
-                              value={item.item_name}
-                              onChange={(e) => updateItem(item.id, { item_name: e.target.value })}
-                              ref={(el) => setInputRef(index, 0, el)}
-                              onKeyDown={(e) => handleKeyDown(e, index, 0)}
-                            />
-                          )}
-                        </TableCell>
-                        <TableCell>
-                          <Input
-                            type="number"
-                            min="0.001"
-                            step="0.001"
-                            className="w-20 font-mono-nums"
-                            value={item.quantity}
-                            onChange={(e) => updateItem(item.id, { quantity: parseFloat(e.target.value) || 0 })}
-                            ref={(el) => setInputRef(index, 1, el)}
-                            onKeyDown={(e) => handleKeyDown(e, index, 1)}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <Input
-                            type="number"
-                            min="0"
-                            step="0.01"
-                            className="w-24 font-mono-nums"
-                            value={item.rate}
-                            onChange={(e) => updateItem(item.id, { rate: parseFloat(e.target.value) || 0 })}
-                            ref={(el) => setInputRef(index, 2, el)}
-                            onKeyDown={(e) => handleKeyDown(e, index, 2)}
-                          />
-                        </TableCell>
-                        <TableCell>
-                          <Select
-                            value={item.tax_rate.toString()}
-                            onValueChange={(v) => updateItem(item.id, { tax_rate: parseFloat(v) })}
-                          >
-                            <SelectTrigger className="w-20">
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {TAX_RATES.map((rate) => (
-                                <SelectItem key={rate} value={rate.toString()}>
-                                  {rate}%
-                                </SelectItem>
-                              ))}
-                            </SelectContent>
-                          </Select>
-                        </TableCell>
-                        <TableCell className="text-right font-mono-nums font-medium">
-                          {formatCurrency(item.total)}
-                        </TableCell>
-                        <TableCell>
-                          <Button
-                            variant="ghost"
-                            size="icon"
-                            onClick={() => removeItem(item.id)}
-                          >
-                            <Trash2 className="h-4 w-4 text-primary" />
-                          </Button>
+                    {lineItems.length === 0 ? (
+                      <TableRow>
+                        <TableCell colSpan={6} className="text-center py-8 text-muted-foreground">
+                          No items added. Click &quot;Add Item&quot; to begin.
                         </TableCell>
                       </TableRow>
-                    ))}
+                    ) : (
+                      lineItems.map((item, index) => (
+                        <TableRow key={item.id}>
+                          <TableCell>
+                            <Popover>
+                              <PopoverTrigger asChild>
+                                <div className="relative">
+                                  <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
+                                  <Input
+                                    ref={(el) => { searchInputRefs.current[index] = el }}
+                                    placeholder="Search or type item name..."
+                                    value={item.item_name}
+                                    onChange={(e) => handleItemNameChange(item.id, e.target.value)}
+                                    className="pl-8"
+                                  />
+                                </div>
+                              </PopoverTrigger>
+                              <PopoverContent className="w-[300px] p-0" align="start">
+                                <Command>
+                                  <CommandInput placeholder="Search inventory..." />
+                                  <CommandList>
+                                    <CommandEmpty>
+                                      <div className="p-2 text-sm text-muted-foreground">
+                                        No items found. Type to add custom item.
+                                      </div>
+                                    </CommandEmpty>
+                                    <CommandGroup heading="Inventory Items">
+                                      {inventoryItems
+                                        .filter((inv) => 
+                                          inv.name.toLowerCase().includes(item.item_name.toLowerCase()) ||
+                                          inv.item_code?.toLowerCase().includes(item.item_name.toLowerCase())
+                                        )
+                                        .slice(0, 10)
+                                        .map((inv) => (
+                                          <CommandItem
+                                            key={inv.id}
+                                            onSelect={() => handleSelectInventoryItem(item.id, inv)}
+                                            className="cursor-pointer"
+                                          >
+                                            <div className="flex flex-col w-full">
+                                              <div className="flex justify-between">
+                                                <span className="font-medium">{inv.name}</span>
+                                                <span className="font-mono-nums text-sm">{formatCurrency(inv.sale_price)}</span>
+                                              </div>
+                                              <div className="flex justify-between text-xs text-muted-foreground">
+                                                <span>{inv.unit} | {inv.tax_rate}% GST</span>
+                                                <span className={inv.stock_quantity <= inv.low_stock_alert ? 'text-amber-600' : ''}>
+                                                  Stock: {inv.stock_quantity}
+                                                </span>
+                                              </div>
+                                            </div>
+                                          </CommandItem>
+                                        ))}
+                                    </CommandGroup>
+                                  </CommandList>
+                                </Command>
+                              </PopoverContent>
+                            </Popover>
+                            {item.item_id && (
+                              <p className="text-xs text-green-600 mt-1 flex items-center gap-1">
+                                <Package className="h-3 w-3" />
+                                From inventory (Stock: {item.stock_available})
+                              </p>
+                            )}
+                            {!item.item_id && item.item_name && (
+                              <div className="flex items-center gap-2 mt-2">
+                                <Checkbox
+                                  id={`save-${item.id}`}
+                                  checked={item.saveToInventory}
+                                  onCheckedChange={(checked) => 
+                                    handleLineChange(item.id, { saveToInventory: !!checked })
+                                  }
+                                />
+                                <Label htmlFor={`save-${item.id}`} className="text-xs text-muted-foreground cursor-pointer">
+                                  Save to Inventory
+                                </Label>
+                              </div>
+                            )}
+                          </TableCell>
+                          <TableCell>
+                            <Input
+                              type="number"
+                              min="0.001"
+                              step="0.001"
+                              className="w-20 font-mono-nums"
+                              value={item.quantity}
+                              onChange={(e) => handleLineChange(item.id, { quantity: parseFloat(e.target.value) || 0 })}
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <Input
+                              type="number"
+                              min="0"
+                              step="0.01"
+                              className="w-24 font-mono-nums"
+                              value={item.rate}
+                              onChange={(e) => handleLineChange(item.id, { rate: parseFloat(e.target.value) || 0 })}
+                            />
+                          </TableCell>
+                          <TableCell>
+                            <Select
+                              value={item.tax_rate.toString()}
+                              onValueChange={(v) => handleLineChange(item.id, { tax_rate: parseFloat(v) })}
+                            >
+                              <SelectTrigger className="w-20">
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {TAX_RATES.map((rate) => (
+                                  <SelectItem key={rate} value={rate.toString()}>
+                                    {rate}%
+                                  </SelectItem>
+                                ))}
+                              </SelectContent>
+                            </Select>
+                          </TableCell>
+                          <TableCell className="text-right font-mono-nums font-medium">
+                            {formatCurrency(calculateLineTotal(item))}
+                          </TableCell>
+                          <TableCell>
+                            <Button
+                              variant="ghost"
+                              size="icon"
+                              onClick={() => handleRemoveLine(item.id)}
+                            >
+                              <Trash2 className="h-4 w-4 text-primary" />
+                            </Button>
+                          </TableCell>
+                        </TableRow>
+                      ))
+                    )}
                   </TableBody>
                 </Table>
               </div>
-              <Button variant="outline" className="mt-4 gap-2" onClick={handleAddItem}>
+              <Button variant="outline" className="mt-4 gap-2" onClick={handleAddLine}>
                 <Plus className="h-4 w-4" />
                 Add Item
               </Button>
-              <p className="text-xs text-muted-foreground mt-2">
-                Press Enter or Tab to move to next field
-              </p>
             </CardContent>
           </Card>
 
@@ -442,33 +649,35 @@ export default function CreateInvoicePage() {
               <CardContent className="space-y-3">
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Subtotal</span>
-                  <span className="font-mono-nums">{formatCurrency(subtotal)}</span>
+                  <span className="font-mono-nums">{formatCurrency(calculations.subtotal)}</span>
                 </div>
                 {!isInterState ? (
                   <>
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">CGST</span>
-                      <span className="font-mono-nums">{formatCurrency(cgst)}</span>
+                      <span className="font-mono-nums">{formatCurrency(calculations.cgst)}</span>
                     </div>
                     <div className="flex justify-between text-sm">
                       <span className="text-muted-foreground">SGST</span>
-                      <span className="font-mono-nums">{formatCurrency(sgst)}</span>
+                      <span className="font-mono-nums">{formatCurrency(calculations.sgst)}</span>
                     </div>
                   </>
                 ) : (
                   <div className="flex justify-between text-sm">
                     <span className="text-muted-foreground">IGST</span>
-                    <span className="font-mono-nums">{formatCurrency(igst)}</span>
+                    <span className="font-mono-nums">{formatCurrency(calculations.igst)}</span>
                   </div>
                 )}
                 <div className="flex justify-between text-sm">
                   <span className="text-muted-foreground">Round Off</span>
-                  <span className="font-mono-nums">{formatCurrency(Math.round(grandTotal) - grandTotal)}</span>
+                  <span className="font-mono-nums">{formatCurrency(calculations.roundOff)}</span>
                 </div>
                 <div className="border-t pt-3">
                   <div className="flex justify-between font-semibold">
                     <span>Grand Total</span>
-                    <span className="text-lg font-mono-nums text-primary">{formatCurrency(Math.round(grandTotal))}</span>
+                    <span className="text-lg font-mono-nums text-primary">
+                      {formatCurrency(Math.round(calculations.grandTotal))}
+                    </span>
                   </div>
                 </div>
               </CardContent>
@@ -500,7 +709,7 @@ export default function CreateInvoicePage() {
               </CardContent>
             </Card>
 
-            {party && (
+            {selectedParty && (
               <Button variant="outline" className="w-full gap-2" onClick={handleWhatsAppShare}>
                 <MessageCircle className="h-4 w-4" />
                 Share via WhatsApp
