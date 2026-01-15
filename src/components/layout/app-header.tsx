@@ -1,6 +1,6 @@
 'use client'
 
-import { Search, Bell, User, Plus } from 'lucide-react'
+import { Search, Bell, User, Plus, LogOut } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import {
@@ -12,12 +12,25 @@ import {
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import Link from 'next/link'
+import { useAuth } from '@/lib/auth-context'
+import { useRouter } from 'next/navigation'
+import { toast } from 'sonner'
 
 interface AppHeaderProps {
   isSidebarCollapsed: boolean
 }
 
 export function AppHeader({ isSidebarCollapsed }: AppHeaderProps) {
+  const { user, signOut } = useAuth()
+  const router = useRouter()
+
+  const handleSignOut = async () => {
+    await signOut()
+    toast.success('Signed out successfully')
+    router.push('/login')
+    router.refresh()
+  }
+
   return (
     <header
       className="fixed top-0 right-0 z-30 flex h-14 items-center justify-between border-b border-border bg-card px-4 transition-all duration-300"
@@ -78,13 +91,16 @@ export function AppHeader({ isSidebarCollapsed }: AppHeaderProps) {
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-48">
-            <DropdownMenuLabel>My Account</DropdownMenuLabel>
+            <DropdownMenuLabel>
+              {user?.email || 'My Account'}
+            </DropdownMenuLabel>
             <DropdownMenuSeparator />
             <DropdownMenuItem asChild>
               <Link href="/dashboard/settings">Business Settings</Link>
             </DropdownMenuItem>
             <DropdownMenuSeparator />
-            <DropdownMenuItem className="text-primary">
+            <DropdownMenuItem onClick={handleSignOut} className="text-primary cursor-pointer">
+              <LogOut className="mr-2 h-4 w-4" />
               Sign Out
             </DropdownMenuItem>
           </DropdownMenuContent>
