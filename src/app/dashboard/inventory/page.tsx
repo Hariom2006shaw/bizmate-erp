@@ -114,9 +114,9 @@ export default function InventoryPage() {
         resetForm()
       }
     } else {
-      const { error } = await supabase.from('items').insert([payload])
-      
-      if (error) {
+        const { error } = await supabase.from('items').insert([{ ...payload, user_id: user?.id }])
+        
+        if (error) {
         toast.error('Failed to create item')
       } else {
         toast.success('Item created successfully')
