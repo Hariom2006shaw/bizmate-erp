@@ -23,7 +23,7 @@ export function DashboardLayout({ children }: DashboardLayoutProps) {
       <main
         className={cn(
           'min-h-screen pt-14 transition-all duration-300',
-          isSidebarCollapsed ? 'md:pl-16' : 'md:pl-64'
+          isSidebarCollapsed ? 'md:pl-16' : 'md:pl-60'
         )}
       >
         <div className="p-4 md:p-6">{children}</div>
