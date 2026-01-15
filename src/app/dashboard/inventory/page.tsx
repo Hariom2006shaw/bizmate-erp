@@ -20,16 +20,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select'
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table'
-import { Badge } from '@/components/ui/badge'
-import { Plus, Search, Package, AlertTriangle, Edit, Trash2 } from 'lucide-react'
+import { Plus, Search, Package, AlertTriangle, Edit, Trash2, ChevronRight } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
 import { useAuth } from '@/lib/auth-context'
 import { formatCurrency, UNITS, TAX_RATES } from '@/lib/constants'
@@ -114,9 +105,9 @@ export default function InventoryPage() {
         resetForm()
       }
     } else {
-        const { error } = await supabase.from('items').insert([{ ...payload, user_id: user?.id }])
-        
-        if (error) {
+      const { error } = await supabase.from('items').insert([{ ...payload, user_id: user?.id }])
+      
+      if (error) {
         toast.error('Failed to create item')
       } else {
         toast.success('Item created successfully')
@@ -184,48 +175,50 @@ export default function InventoryPage() {
       <div className="space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold">Inventory</h1>
-            <p className="text-sm text-muted-foreground">
+            <h1 className="text-2xl font-bold text-gray-900">Inventory</h1>
+            <p className="text-sm text-gray-500 mt-1">
               Manage your products and stock levels
             </p>
           </div>
           <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
             <DialogTrigger asChild>
-              <Button className="gap-2" onClick={() => resetForm()}>
+              <Button className="gap-2 bg-red-600 hover:bg-red-700 h-10 px-4 rounded-lg shadow-sm" onClick={() => resetForm()}>
                 <Plus className="h-4 w-4" />
                 Add Item
               </Button>
             </DialogTrigger>
-            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto bg-white">
               <DialogHeader>
-                <DialogTitle>{editingItem ? 'Edit Item' : 'Add New Item'}</DialogTitle>
+                <DialogTitle className="text-xl font-semibold text-gray-900">{editingItem ? 'Edit Item' : 'Add New Item'}</DialogTitle>
               </DialogHeader>
-              <form onSubmit={handleSubmit} className="space-y-4">
+              <form onSubmit={handleSubmit} className="space-y-5 mt-4">
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div className="space-y-2">
-                    <Label htmlFor="name">Item Name *</Label>
+                    <Label htmlFor="name" className="text-sm font-medium text-gray-700">Item Name *</Label>
                     <Input
                       id="name"
                       value={formData.name}
                       onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                       required
+                      className="h-11 rounded-lg border-gray-200"
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="item_code">Item Code</Label>
+                    <Label htmlFor="item_code" className="text-sm font-medium text-gray-700">Item Code</Label>
                     <Input
                       id="item_code"
                       value={formData.item_code}
                       onChange={(e) => setFormData({ ...formData, item_code: e.target.value })}
+                      className="h-11 rounded-lg border-gray-200"
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="category">Category</Label>
+                    <Label htmlFor="category" className="text-sm font-medium text-gray-700">Category</Label>
                     <Select
                       value={formData.category_id}
                       onValueChange={(value) => setFormData({ ...formData, category_id: value })}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger className="h-11 rounded-lg border-gray-200">
                         <SelectValue placeholder="Select category" />
                       </SelectTrigger>
                       <SelectContent>
@@ -238,20 +231,21 @@ export default function InventoryPage() {
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="hsn_code">HSN Code</Label>
+                    <Label htmlFor="hsn_code" className="text-sm font-medium text-gray-700">HSN Code</Label>
                     <Input
                       id="hsn_code"
                       value={formData.hsn_code}
                       onChange={(e) => setFormData({ ...formData, hsn_code: e.target.value })}
+                      className="h-11 rounded-lg border-gray-200"
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="unit">Unit</Label>
+                    <Label htmlFor="unit" className="text-sm font-medium text-gray-700">Unit</Label>
                     <Select
                       value={formData.unit}
                       onValueChange={(value) => setFormData({ ...formData, unit: value })}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger className="h-11 rounded-lg border-gray-200">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -264,12 +258,12 @@ export default function InventoryPage() {
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="tax_rate">Tax Rate (%)</Label>
+                    <Label htmlFor="tax_rate" className="text-sm font-medium text-gray-700">Tax Rate (%)</Label>
                     <Select
                       value={formData.tax_rate.toString()}
                       onValueChange={(value) => setFormData({ ...formData, tax_rate: parseFloat(value) })}
                     >
-                      <SelectTrigger>
+                      <SelectTrigger className="h-11 rounded-lg border-gray-200">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent>
@@ -282,7 +276,7 @@ export default function InventoryPage() {
                     </Select>
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="sale_price">Sale Price *</Label>
+                    <Label htmlFor="sale_price" className="text-sm font-medium text-gray-700">Sale Price *</Label>
                     <Input
                       id="sale_price"
                       type="number"
@@ -291,10 +285,11 @@ export default function InventoryPage() {
                       value={formData.sale_price}
                       onChange={(e) => setFormData({ ...formData, sale_price: parseFloat(e.target.value) || 0 })}
                       required
+                      className="h-11 rounded-lg border-gray-200"
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="purchase_price">Purchase Price</Label>
+                    <Label htmlFor="purchase_price" className="text-sm font-medium text-gray-700">Purchase Price</Label>
                     <Input
                       id="purchase_price"
                       type="number"
@@ -302,10 +297,11 @@ export default function InventoryPage() {
                       step="0.01"
                       value={formData.purchase_price}
                       onChange={(e) => setFormData({ ...formData, purchase_price: parseFloat(e.target.value) || 0 })}
+                      className="h-11 rounded-lg border-gray-200"
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="stock_quantity">Opening Stock</Label>
+                    <Label htmlFor="stock_quantity" className="text-sm font-medium text-gray-700">Opening Stock</Label>
                     <Input
                       id="stock_quantity"
                       type="number"
@@ -313,150 +309,229 @@ export default function InventoryPage() {
                       step="0.001"
                       value={formData.stock_quantity}
                       onChange={(e) => setFormData({ ...formData, stock_quantity: parseFloat(e.target.value) || 0 })}
+                      className="h-11 rounded-lg border-gray-200"
                     />
                   </div>
                   <div className="space-y-2">
-                    <Label htmlFor="low_stock_alert">Low Stock Alert</Label>
+                    <Label htmlFor="low_stock_alert" className="text-sm font-medium text-gray-700">Low Stock Alert</Label>
                     <Input
                       id="low_stock_alert"
                       type="number"
                       min="0"
                       value={formData.low_stock_alert}
                       onChange={(e) => setFormData({ ...formData, low_stock_alert: parseFloat(e.target.value) || 0 })}
+                      className="h-11 rounded-lg border-gray-200"
                     />
                   </div>
                 </div>
-                <div className="flex justify-end gap-2">
-                  <Button type="button" variant="outline" onClick={resetForm}>
+                <div className="flex justify-end gap-3 pt-4 border-t border-gray-200">
+                  <Button type="button" variant="outline" onClick={resetForm} className="h-10 px-4 rounded-lg border-gray-200">
                     Cancel
                   </Button>
-                  <Button type="submit">{editingItem ? 'Update' : 'Save'}</Button>
+                  <Button type="submit" className="h-10 px-6 rounded-lg bg-red-600 hover:bg-red-700">
+                    {editingItem ? 'Update' : 'Save'}
+                  </Button>
                 </div>
               </form>
             </DialogContent>
           </Dialog>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          <Card className="border shadow-none">
-            <CardContent className="flex items-center gap-4 p-4">
-              <div className="rounded-lg bg-muted p-2">
-                <Package className="h-5 w-5 text-foreground" />
+        <div className="grid gap-4 grid-cols-3">
+          <Card className="bg-white border border-gray-200 shadow-sm rounded-xl">
+            <CardContent className="flex items-center gap-3 p-4">
+              <div className="rounded-xl bg-gray-100 p-2.5 hidden sm:block">
+                <Package className="h-5 w-5 text-gray-600" />
               </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Total Items</p>
-                <p className="text-xl font-bold">{items.length}</p>
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm text-gray-500 truncate">Total Items</p>
+                <p className="text-lg sm:text-xl font-bold text-gray-900">{items.length}</p>
               </div>
             </CardContent>
           </Card>
-          <Card className="border shadow-none">
-            <CardContent className="flex items-center gap-4 p-4">
-              <div className="rounded-lg bg-amber-50 p-2">
+          <Card className="bg-white border border-gray-200 shadow-sm rounded-xl">
+            <CardContent className="flex items-center gap-3 p-4">
+              <div className="rounded-xl bg-amber-50 p-2.5 hidden sm:block">
                 <AlertTriangle className="h-5 w-5 text-amber-600" />
               </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Low Stock</p>
-                <p className="text-xl font-bold text-amber-600">{lowStockCount}</p>
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm text-gray-500 truncate">Low Stock</p>
+                <p className="text-lg sm:text-xl font-bold text-amber-600">{lowStockCount}</p>
               </div>
             </CardContent>
           </Card>
-          <Card className="border shadow-none">
-            <CardContent className="flex items-center gap-4 p-4">
-              <div className="rounded-lg bg-green-50 p-2">
+          <Card className="bg-white border border-gray-200 shadow-sm rounded-xl">
+            <CardContent className="flex items-center gap-3 p-4">
+              <div className="rounded-xl bg-green-50 p-2.5 hidden sm:block">
                 <Package className="h-5 w-5 text-green-600" />
               </div>
-              <div>
-                <p className="text-sm text-muted-foreground">Stock Value</p>
-                <p className="text-xl font-bold font-mono-nums text-green-600">{formatCurrency(totalValue)}</p>
+              <div className="min-w-0">
+                <p className="text-xs sm:text-sm text-gray-500 truncate">Stock Value</p>
+                <p className="text-lg sm:text-xl font-bold font-mono-nums text-green-600 truncate">{formatCurrency(totalValue)}</p>
               </div>
             </CardContent>
           </Card>
         </div>
 
-        <Card className="border shadow-none">
-          <CardHeader className="pb-4">
+        <Card className="bg-white border border-gray-200 shadow-sm rounded-xl overflow-hidden">
+          <CardHeader className="pb-4 px-4 md:px-6 pt-4 md:pt-5">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-              <CardTitle className="text-base font-semibold">All Items</CardTitle>
+              <CardTitle className="text-base font-semibold text-gray-900">All Items</CardTitle>
               <div className="relative w-full sm:w-72">
-                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+                <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
                 <Input
                   placeholder="Search items..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  className="pl-9"
+                  className="pl-10 h-10 bg-gray-50 border-gray-200 focus:bg-white rounded-lg"
                 />
               </div>
             </div>
           </CardHeader>
-          <CardContent>
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Item Name</TableHead>
-                    <TableHead>Code</TableHead>
-                    <TableHead>HSN</TableHead>
-                    <TableHead className="text-right">Sale Price</TableHead>
-                    <TableHead className="text-right">Stock</TableHead>
-                    <TableHead className="text-right">Tax</TableHead>
-                    <TableHead className="text-right">Actions</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+          <CardContent className="px-0 md:px-6 pb-4 md:pb-5">
+            <div className="hidden md:block overflow-x-auto">
+              <table className="w-full">
+                <thead>
+                  <tr className="border-b border-gray-200">
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">Item Name</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">Code</th>
+                    <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-gray-500">HSN</th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-500">Sale Price</th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-500">Stock</th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-500">Tax</th>
+                    <th className="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-gray-500">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-100">
                   {isLoading ? (
-                    <TableRow>
-                      <TableCell colSpan={7} className="text-center py-8">
+                    <tr>
+                      <td colSpan={7} className="text-center py-12 text-gray-500">
                         Loading...
-                      </TableCell>
-                    </TableRow>
+                      </td>
+                    </tr>
                   ) : filteredItems.length === 0 ? (
-                    <TableRow>
-                      <TableCell colSpan={7} className="text-center py-8 text-muted-foreground">
-                        {searchQuery ? 'No items found' : 'No items yet. Add your first item!'}
-                      </TableCell>
-                    </TableRow>
+                    <tr>
+                      <td colSpan={7} className="text-center py-12">
+                        <div className="flex flex-col items-center">
+                          <div className="rounded-full bg-gray-100 p-4 mb-3">
+                            <Package className="h-6 w-6 text-gray-400" />
+                          </div>
+                          <p className="text-gray-500 font-medium">
+                            {searchQuery ? 'No items found' : 'No items yet. Add your first item!'}
+                          </p>
+                        </div>
+                      </td>
+                    </tr>
                   ) : (
                     filteredItems.map((item) => (
-                      <TableRow key={item.id}>
-                        <TableCell className="font-medium">{item.name}</TableCell>
-                        <TableCell className="font-mono-nums text-xs">{item.item_code || '-'}</TableCell>
-                        <TableCell className="font-mono-nums text-xs">{item.hsn_code || '-'}</TableCell>
-                        <TableCell className="text-right font-mono-nums">
+                      <tr key={item.id} className="hover:bg-gray-50 transition-colors">
+                        <td className="px-4 py-4 text-sm font-medium text-gray-900">{item.name}</td>
+                        <td className="px-4 py-4 text-sm font-mono-nums text-gray-600">{item.item_code || '-'}</td>
+                        <td className="px-4 py-4 text-sm font-mono-nums text-gray-600">{item.hsn_code || '-'}</td>
+                        <td className="px-4 py-4 text-sm text-right font-mono-nums font-medium text-gray-900">
                           {formatCurrency(item.sale_price)}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          <span className="inline-flex items-center gap-1">
-                            <span className="font-mono-nums">{item.stock_quantity}</span>
-                            <span className="text-xs text-muted-foreground">{item.unit}</span>
+                        </td>
+                        <td className="px-4 py-4 text-sm text-right">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span className="font-mono-nums font-medium text-gray-900">{item.stock_quantity}</span>
+                            <span className="text-xs text-gray-500">{item.unit}</span>
                             {item.stock_quantity <= item.low_stock_alert && (
-                              <Badge variant="destructive" className="ml-1 text-xs bg-red-100 text-red-700 hover:bg-red-100">Low</Badge>
+                              <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold bg-red-50 text-red-700 border border-red-200">Low</span>
                             )}
                           </span>
-                        </TableCell>
-                        <TableCell className="text-right font-mono-nums">{item.tax_rate}%</TableCell>
-                        <TableCell className="text-right">
+                        </td>
+                        <td className="px-4 py-4 text-sm text-right font-mono-nums text-gray-600">{item.tax_rate}%</td>
+                        <td className="px-4 py-4 text-right">
                           <div className="flex justify-end gap-1">
                             <Button
                               variant="ghost"
                               size="icon"
                               onClick={() => handleEdit(item)}
+                              className="h-8 w-8 rounded-lg hover:bg-gray-100"
                             >
-                              <Edit className="h-4 w-4" />
+                              <Edit className="h-4 w-4 text-gray-500" />
                             </Button>
                             <Button
                               variant="ghost"
                               size="icon"
                               onClick={() => handleDelete(item.id)}
+                              className="h-8 w-8 rounded-lg hover:bg-red-50"
                             >
-                              <Trash2 className="h-4 w-4 text-primary" />
+                              <Trash2 className="h-4 w-4 text-red-600" />
                             </Button>
                           </div>
-                        </TableCell>
-                      </TableRow>
+                        </td>
+                      </tr>
                     ))
                   )}
-                </TableBody>
-              </Table>
+                </tbody>
+              </table>
+            </div>
+
+            <div className="md:hidden space-y-3 px-4">
+              {isLoading ? (
+                <div className="text-center py-12 text-gray-500">Loading...</div>
+              ) : filteredItems.length === 0 ? (
+                <div className="flex flex-col items-center py-12">
+                  <div className="rounded-full bg-gray-100 p-4 mb-3">
+                    <Package className="h-6 w-6 text-gray-400" />
+                  </div>
+                  <p className="text-gray-500 font-medium">
+                    {searchQuery ? 'No items found' : 'No items yet'}
+                  </p>
+                </div>
+              ) : (
+                filteredItems.map((item) => (
+                  <div
+                    key={item.id}
+                    className="bg-gray-50 rounded-xl p-4"
+                  >
+                    <div className="flex items-start justify-between mb-3">
+                      <div className="flex-1 min-w-0">
+                        <div className="flex items-center gap-2">
+                          <h3 className="text-base font-semibold text-gray-900 truncate">{item.name}</h3>
+                          {item.stock_quantity <= item.low_stock_alert && (
+                            <span className="inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-semibold bg-red-100 text-red-700">Low</span>
+                          )}
+                        </div>
+                        {item.item_code && <p className="text-xs text-gray-500 mt-0.5 font-mono-nums">{item.item_code}</p>}
+                      </div>
+                      <div className="flex gap-1">
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleEdit(item)}
+                          className="h-8 w-8 rounded-lg hover:bg-white"
+                        >
+                          <Edit className="h-4 w-4 text-gray-500" />
+                        </Button>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          onClick={() => handleDelete(item.id)}
+                          className="h-8 w-8 rounded-lg hover:bg-red-50"
+                        >
+                          <Trash2 className="h-4 w-4 text-red-600" />
+                        </Button>
+                      </div>
+                    </div>
+                    <div className="grid grid-cols-3 gap-3">
+                      <div>
+                        <p className="text-[10px] uppercase tracking-wider text-gray-500 mb-0.5">Price</p>
+                        <p className="text-sm font-bold font-mono-nums text-gray-900">{formatCurrency(item.sale_price)}</p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] uppercase tracking-wider text-gray-500 mb-0.5">Stock</p>
+                        <p className="text-sm font-bold font-mono-nums text-gray-900">{item.stock_quantity} <span className="text-xs font-normal text-gray-500">{item.unit}</span></p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] uppercase tracking-wider text-gray-500 mb-0.5">Tax</p>
+                        <p className="text-sm font-bold font-mono-nums text-gray-900">{item.tax_rate}%</p>
+                      </div>
+                    </div>
+                  </div>
+                ))
+              )}
             </div>
           </CardContent>
         </Card>
