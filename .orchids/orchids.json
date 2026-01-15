@@ -1,0 +1,8 @@
+{
+  "projectId": "243e2606-e781-4af6-a1ac-60f7b0f7f173",
+  "createdAt": 1768444718501,
+  "version": "1.0",
+  "startupCommands": [
+    "bun install; bun run dev"
+  ]
+}
