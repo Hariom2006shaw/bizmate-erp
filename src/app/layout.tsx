@@ -4,6 +4,7 @@ import VisualEditsMessenger from "../visual-edits/VisualEditsMessenger";
 import ErrorReporter from "@/components/ErrorReporter";
 import Script from "next/script";
 import { Toaster } from "@/components/ui/sonner";
+import { AuthProvider } from "@/lib/auth-context";
 
 export const metadata: Metadata = {
   title: "BizMate - Smart Billing & Accounting",
@@ -35,7 +36,9 @@ export default function RootLayout({
           data-debug="true"
           data-custom-data='{"appName": "BizMate", "version": "1.0.0"}'
         />
-        {children}
+        <AuthProvider>
+          {children}
+        </AuthProvider>
         <Toaster position="top-right" richColors />
         <VisualEditsMessenger />
       </body>
