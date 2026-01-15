@@ -13,6 +13,7 @@ import {
   FileText,
   AlertTriangle,
   Plus,
+  ChevronRight,
 } from 'lucide-react'
 import Link from 'next/link'
 import { formatCurrency } from '@/lib/constants'
@@ -49,7 +50,7 @@ const stats = [
     change: '+5.2%',
     changeType: 'positive' as const,
     icon: IndianRupee,
-    color: 'text-primary',
+    color: 'text-red-600',
     bgColor: 'bg-red-50',
   },
 ]
@@ -81,29 +82,29 @@ export default function DashboardPage() {
       <div className="space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
-            <p className="text-sm text-muted-foreground">
+            <h1 className="text-2xl font-bold text-gray-900">Dashboard</h1>
+            <p className="text-sm text-gray-500 mt-1">
               Welcome back! Here&apos;s your business overview.
             </p>
           </div>
-          <Link href="/dashboard/invoices/create">
-            <Button className="gap-2">
+          <Link href="/dashboard/invoices/create" className="hidden sm:block">
+            <Button className="gap-2 bg-red-600 hover:bg-red-700 h-10 px-4 rounded-lg shadow-sm">
               <Plus className="h-4 w-4" />
               New Invoice
             </Button>
           </Link>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        <div className="grid gap-4 grid-cols-2 lg:grid-cols-4">
           {stats.map((stat) => {
             const Icon = stat.icon
             return (
-              <Card key={stat.title} className="border shadow-none">
-                <CardContent className="p-5">
+              <Card key={stat.title} className="bg-white border border-gray-200 shadow-sm rounded-xl overflow-hidden">
+                <CardContent className="p-4 md:p-5">
                   <div className="flex items-start justify-between">
-                    <div className="space-y-1">
-                      <p className="text-sm text-muted-foreground">{stat.title}</p>
-                      <p className="text-2xl font-bold font-mono-nums">
+                    <div className="space-y-1 min-w-0 flex-1">
+                      <p className="text-xs md:text-sm font-medium text-gray-500 truncate">{stat.title}</p>
+                      <p className="text-lg md:text-2xl font-bold font-mono-nums text-gray-900 truncate">
                         {formatCurrency(stat.value)}
                       </p>
                       {stat.change && (
@@ -112,14 +113,14 @@ export default function DashboardPage() {
                             stat.changeType === 'positive' ? 'text-green-600' : 'text-red-600'
                           }`}
                         >
-                          {stat.change} from last month
+                          {stat.change} <span className="hidden sm:inline">from last month</span>
                         </p>
                       )}
                       {stat.subtitle && (
-                        <p className="text-xs text-muted-foreground">{stat.subtitle}</p>
+                        <p className="text-xs text-gray-500 truncate">{stat.subtitle}</p>
                       )}
                     </div>
-                    <div className={`rounded-lg p-2.5 ${stat.bgColor}`}>
+                    <div className={`rounded-xl p-2.5 ${stat.bgColor} hidden sm:block flex-shrink-0`}>
                       <Icon className={`h-5 w-5 ${stat.color}`} />
                     </div>
                   </div>
@@ -129,19 +130,42 @@ export default function DashboardPage() {
           })}
         </div>
 
+        <div className="block md:hidden">
+          <Card className="bg-white border border-gray-200 shadow-sm rounded-xl">
+            <CardHeader className="pb-2 px-4 pt-4">
+              <CardTitle className="text-base font-semibold text-gray-900">Quick Actions</CardTitle>
+            </CardHeader>
+            <CardContent className="grid grid-cols-4 gap-2 p-4 pt-2">
+              {quickActions.map((action) => {
+                const Icon = action.icon
+                return (
+                  <Link key={action.href} href={action.href}>
+                    <div className="flex flex-col items-center gap-2 p-3 rounded-xl hover:bg-gray-50 transition-colors">
+                      <div className="flex h-10 w-10 items-center justify-center rounded-full bg-red-50">
+                        <Icon className="h-5 w-5 text-red-600" />
+                      </div>
+                      <span className="text-xs font-medium text-gray-700 text-center leading-tight">{action.title}</span>
+                    </div>
+                  </Link>
+                )
+              })}
+            </CardContent>
+          </Card>
+        </div>
+
         <div className="grid gap-6 lg:grid-cols-3">
-          <Card className="lg:col-span-2 border shadow-none">
-            <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-base font-semibold">Recent Transactions</CardTitle>
+          <Card className="lg:col-span-2 bg-white border border-gray-200 shadow-sm rounded-xl overflow-hidden">
+            <CardHeader className="flex flex-row items-center justify-between pb-2 px-4 md:px-6 pt-4 md:pt-5">
+              <CardTitle className="text-base font-semibold text-gray-900">Recent Transactions</CardTitle>
               <Link href="/dashboard/invoices">
-                <Button variant="ghost" size="sm" className="text-primary">
+                <Button variant="ghost" size="sm" className="text-red-600 hover:text-red-700 hover:bg-red-50 h-8 px-3">
                   View All
                 </Button>
               </Link>
             </CardHeader>
-            <CardContent>
-              <div className="space-y-1">
-                <div className="grid grid-cols-5 gap-4 border-b pb-2 text-xs font-medium text-muted-foreground">
+            <CardContent className="px-0 md:px-6 pb-4 md:pb-5">
+              <div className="hidden md:block">
+                <div className="grid grid-cols-5 gap-4 border-b border-gray-200 pb-3 px-4 md:px-0 text-xs font-semibold text-gray-500 uppercase tracking-wider">
                   <span>Invoice</span>
                   <span className="col-span-2">Party</span>
                   <span className="text-right">Amount</span>
@@ -150,21 +174,21 @@ export default function DashboardPage() {
                 {recentTransactions.map((tx) => (
                   <div
                     key={tx.id}
-                    className="grid grid-cols-5 gap-4 border-b py-3 text-sm last:border-0"
+                    className="grid grid-cols-5 gap-4 border-b border-gray-100 py-4 px-4 md:px-0 text-sm last:border-0 hover:bg-gray-50 transition-colors cursor-pointer"
                   >
-                    <span className="font-medium font-mono-nums text-xs">{tx.id}</span>
-                    <span className="col-span-2 truncate">{tx.party}</span>
-                    <span className="text-right font-mono-nums">
+                    <span className="font-medium font-mono-nums text-xs text-gray-700">{tx.id}</span>
+                    <span className="col-span-2 truncate text-gray-700">{tx.party}</span>
+                    <span className="text-right font-mono-nums font-medium text-gray-900">
                       {formatCurrency(tx.amount)}
                     </span>
                     <span className="text-right">
                       <span
-                        className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
+                        className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium border ${
                           tx.status === 'paid'
-                            ? 'bg-green-50 text-green-700'
+                            ? 'bg-green-50 text-green-700 border-green-200'
                             : tx.status === 'partial'
-                            ? 'bg-amber-50 text-amber-700'
-                            : 'bg-red-50 text-red-700'
+                            ? 'bg-amber-50 text-amber-700 border-amber-200'
+                            : 'bg-red-50 text-red-700 border-red-200'
                         }`}
                       >
                         {tx.status}
@@ -173,25 +197,58 @@ export default function DashboardPage() {
                   </div>
                 ))}
               </div>
+              
+              <div className="md:hidden space-y-3 px-4">
+                {recentTransactions.map((tx) => (
+                  <div
+                    key={tx.id}
+                    className="flex items-center justify-between p-4 bg-gray-50 rounded-xl"
+                  >
+                    <div className="flex-1 min-w-0">
+                      <div className="flex items-center gap-2">
+                        <p className="text-sm font-semibold text-gray-900 truncate">{tx.party}</p>
+                        <span
+                          className={`inline-flex items-center rounded-full px-2 py-0.5 text-[10px] font-medium ${
+                            tx.status === 'paid'
+                              ? 'bg-green-100 text-green-700'
+                              : tx.status === 'partial'
+                              ? 'bg-amber-100 text-amber-700'
+                              : 'bg-red-100 text-red-700'
+                          }`}
+                        >
+                          {tx.status}
+                        </span>
+                      </div>
+                      <p className="text-xs text-gray-500 mt-0.5 font-mono-nums">{tx.id}</p>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="text-sm font-bold font-mono-nums text-gray-900">
+                        {formatCurrency(tx.amount)}
+                      </span>
+                      <ChevronRight className="h-4 w-4 text-gray-400" />
+                    </div>
+                  </div>
+                ))}
+              </div>
             </CardContent>
           </Card>
 
           <div className="space-y-6">
-            <Card className="border shadow-none">
-              <CardHeader className="pb-3">
-                <CardTitle className="text-base font-semibold">Quick Actions</CardTitle>
+            <Card className="bg-white border border-gray-200 shadow-sm rounded-xl hidden md:block">
+              <CardHeader className="pb-3 px-5 pt-5">
+                <CardTitle className="text-base font-semibold text-gray-900">Quick Actions</CardTitle>
               </CardHeader>
-              <CardContent className="grid grid-cols-2 gap-2">
+              <CardContent className="grid grid-cols-2 gap-3 px-5 pb-5">
                 {quickActions.map((action) => {
                   const Icon = action.icon
                   return (
                     <Link key={action.href} href={action.href}>
                       <Button
                         variant="outline"
-                        className="h-auto w-full flex-col gap-2 py-4 border"
+                        className="h-auto w-full flex-col gap-2 py-5 border border-gray-200 hover:border-red-200 hover:bg-red-50 rounded-xl transition-colors"
                       >
-                        <Icon className="h-5 w-5 text-muted-foreground" />
-                        <span className="text-xs font-medium">{action.title}</span>
+                        <Icon className="h-5 w-5 text-gray-500" />
+                        <span className="text-xs font-medium text-gray-700">{action.title}</span>
                       </Button>
                     </Link>
                   )
@@ -199,23 +256,25 @@ export default function DashboardPage() {
               </CardContent>
             </Card>
 
-            <Card className="border shadow-none">
-              <CardHeader className="flex flex-row items-center gap-2 pb-3">
-                <AlertTriangle className="h-4 w-4 text-amber-500" />
-                <CardTitle className="text-base font-semibold">Low Stock Alerts</CardTitle>
+            <Card className="bg-white border border-gray-200 shadow-sm rounded-xl">
+              <CardHeader className="flex flex-row items-center gap-2 pb-3 px-4 md:px-5 pt-4 md:pt-5">
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-50">
+                  <AlertTriangle className="h-4 w-4 text-amber-600" />
+                </div>
+                <CardTitle className="text-base font-semibold text-gray-900">Low Stock Alerts</CardTitle>
               </CardHeader>
-              <CardContent>
+              <CardContent className="px-4 md:px-5 pb-4 md:pb-5">
                 <div className="space-y-3">
                   {lowStockItems.map((item) => (
-                    <div key={item.name} className="flex items-center justify-between">
-                      <span className="text-sm">{item.name}</span>
-                      <span className="text-sm font-medium text-amber-600">
+                    <div key={item.name} className="flex items-center justify-between p-3 bg-amber-50/50 rounded-lg">
+                      <span className="text-sm font-medium text-gray-700">{item.name}</span>
+                      <span className="text-sm font-bold text-amber-600 font-mono-nums">
                         {item.stock} left
                       </span>
                     </div>
                   ))}
                   <Link href="/dashboard/inventory">
-                    <Button variant="outline" size="sm" className="w-full mt-2">
+                    <Button variant="outline" size="sm" className="w-full mt-2 h-10 border-gray-200 hover:border-red-200 hover:bg-red-50 rounded-lg">
                       Manage Inventory
                     </Button>
                   </Link>
