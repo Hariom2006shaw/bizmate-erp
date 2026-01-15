@@ -31,6 +31,7 @@ import {
 import { Badge } from '@/components/ui/badge'
 import { Plus, Search, Package, AlertTriangle, Edit, Trash2 } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { useAuth } from '@/lib/auth-context'
 import { formatCurrency, UNITS, TAX_RATES } from '@/lib/constants'
 import type { Tables } from '@/types/database'
 import { toast } from 'sonner'
