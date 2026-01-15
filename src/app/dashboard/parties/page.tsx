@@ -121,9 +121,9 @@ export default function PartiesPage() {
         resetForm()
       }
     } else {
-      const { error } = await supabase.from('parties').insert([payload])
-      
-      if (error) {
+        const { error } = await supabase.from('parties').insert([{ ...payload, user_id: user?.id }])
+        
+        if (error) {
         toast.error('Failed to create party')
       } else {
         toast.success('Party created successfully')
