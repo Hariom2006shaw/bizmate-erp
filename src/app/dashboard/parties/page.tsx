@@ -32,11 +32,13 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs'
 import { Badge } from '@/components/ui/badge'
 import { Plus, Search, Users, Building2, Edit, Trash2, Phone, Mail } from 'lucide-react'
 import { supabase } from '@/lib/supabase'
+import { useAuth } from '@/lib/auth-context'
 import { formatCurrency, INDIAN_STATES } from '@/lib/constants'
 import type { Tables, PartyType } from '@/types/database'
 import { toast } from 'sonner'
 
 export default function PartiesPage() {
+  const { user } = useAuth()
   const [parties, setParties] = useState<Tables<'parties'>[]>([])
   const [isLoading, setIsLoading] = useState(true)
   const [searchQuery, setSearchQuery] = useState('')
