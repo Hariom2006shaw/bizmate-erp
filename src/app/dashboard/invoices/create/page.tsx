@@ -205,21 +205,22 @@ export default function CreateInvoicePage() {
       if (invoiceError) throw invoiceError
 
       const invoiceItems = items.map((item) => ({
-        invoice_id: invoice.id,
-        item_id: item.item_id,
-        item_name: item.item_name,
-        hsn_code: item.hsn_code,
-        quantity: item.quantity,
-        unit: item.unit,
-        rate: item.rate,
-        discount: item.discount,
-        discount_type: item.discount_type,
-        tax_rate: item.tax_rate,
-        cgst_amount: item.cgst_amount,
-        sgst_amount: item.sgst_amount,
-        igst_amount: item.igst_amount,
-        total: item.total,
-      }))
+          invoice_id: invoice.id,
+          item_id: item.item_id,
+          item_name: item.item_name,
+          hsn_code: item.hsn_code,
+          quantity: item.quantity,
+          unit: item.unit,
+          rate: item.rate,
+          discount: item.discount,
+          discount_type: item.discount_type,
+          tax_rate: item.tax_rate,
+          cgst_amount: item.cgst_amount,
+          sgst_amount: item.sgst_amount,
+          igst_amount: item.igst_amount,
+          total: item.total,
+          user_id: user?.id,
+        }))
 
       const { error: itemsError } = await supabase
         .from('invoice_items')
