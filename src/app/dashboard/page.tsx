@@ -24,8 +24,8 @@ const stats = [
     change: '+12.5%',
     changeType: 'positive' as const,
     icon: TrendingUp,
-    color: 'text-emerald-600',
-    bgColor: 'bg-emerald-50',
+    color: 'text-green-600',
+    bgColor: 'bg-green-50',
   },
   {
     title: 'To Collect',
@@ -50,15 +50,15 @@ const stats = [
     changeType: 'positive' as const,
     icon: IndianRupee,
     color: 'text-primary',
-    bgColor: 'bg-primary/10',
+    bgColor: 'bg-red-50',
   },
 ]
 
 const quickActions = [
-  { title: 'New Sale Invoice', href: '/sales/invoices/new', icon: FileText },
-  { title: 'Add Customer', href: '/parties/customers/new', icon: Users },
-  { title: 'Add Item', href: '/inventory/new', icon: Package },
-  { title: 'Record Payment', href: '/payments/in', icon: IndianRupee },
+  { title: 'New Invoice', href: '/dashboard/invoices/create', icon: FileText },
+  { title: 'Add Party', href: '/dashboard/parties', icon: Users },
+  { title: 'Add Item', href: '/dashboard/inventory', icon: Package },
+  { title: 'View Reports', href: '/dashboard/reports', icon: TrendingUp },
 ]
 
 const recentTransactions = [
@@ -81,12 +81,12 @@ export default function DashboardPage() {
       <div className="space-y-6">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h1 className="text-2xl font-semibold">Dashboard</h1>
+            <h1 className="text-2xl font-bold text-foreground">Dashboard</h1>
             <p className="text-sm text-muted-foreground">
               Welcome back! Here&apos;s your business overview.
             </p>
           </div>
-          <Link href="/sales/invoices/new">
+          <Link href="/dashboard/invoices/create">
             <Button className="gap-2">
               <Plus className="h-4 w-4" />
               New Invoice
@@ -98,18 +98,18 @@ export default function DashboardPage() {
           {stats.map((stat) => {
             const Icon = stat.icon
             return (
-              <Card key={stat.title}>
-                <CardContent className="p-6">
+              <Card key={stat.title} className="border shadow-none">
+                <CardContent className="p-5">
                   <div className="flex items-start justify-between">
-                    <div className="space-y-2">
+                    <div className="space-y-1">
                       <p className="text-sm text-muted-foreground">{stat.title}</p>
-                      <p className="text-2xl font-semibold font-mono-nums">
+                      <p className="text-2xl font-bold font-mono-nums">
                         {formatCurrency(stat.value)}
                       </p>
                       {stat.change && (
                         <p
-                          className={`text-xs ${
-                            stat.changeType === 'positive' ? 'text-emerald-600' : 'text-red-600'
+                          className={`text-xs font-medium ${
+                            stat.changeType === 'positive' ? 'text-green-600' : 'text-red-600'
                           }`}
                         >
                           {stat.change} from last month
@@ -130,11 +130,11 @@ export default function DashboardPage() {
         </div>
 
         <div className="grid gap-6 lg:grid-cols-3">
-          <Card className="lg:col-span-2">
+          <Card className="lg:col-span-2 border shadow-none">
             <CardHeader className="flex flex-row items-center justify-between pb-2">
-              <CardTitle className="text-base font-medium">Recent Transactions</CardTitle>
-              <Link href="/reports">
-                <Button variant="ghost" size="sm">
+              <CardTitle className="text-base font-semibold">Recent Transactions</CardTitle>
+              <Link href="/dashboard/invoices">
+                <Button variant="ghost" size="sm" className="text-primary">
                   View All
                 </Button>
               </Link>
@@ -161,7 +161,7 @@ export default function DashboardPage() {
                       <span
                         className={`inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium ${
                           tx.status === 'paid'
-                            ? 'bg-emerald-50 text-emerald-700'
+                            ? 'bg-green-50 text-green-700'
                             : tx.status === 'partial'
                             ? 'bg-amber-50 text-amber-700'
                             : 'bg-red-50 text-red-700'
@@ -177,9 +177,9 @@ export default function DashboardPage() {
           </Card>
 
           <div className="space-y-6">
-            <Card>
+            <Card className="border shadow-none">
               <CardHeader className="pb-3">
-                <CardTitle className="text-base font-medium">Quick Actions</CardTitle>
+                <CardTitle className="text-base font-semibold">Quick Actions</CardTitle>
               </CardHeader>
               <CardContent className="grid grid-cols-2 gap-2">
                 {quickActions.map((action) => {
@@ -188,10 +188,10 @@ export default function DashboardPage() {
                     <Link key={action.href} href={action.href}>
                       <Button
                         variant="outline"
-                        className="h-auto w-full flex-col gap-2 py-4"
+                        className="h-auto w-full flex-col gap-2 py-4 border"
                       >
                         <Icon className="h-5 w-5 text-muted-foreground" />
-                        <span className="text-xs">{action.title}</span>
+                        <span className="text-xs font-medium">{action.title}</span>
                       </Button>
                     </Link>
                   )
@@ -199,10 +199,10 @@ export default function DashboardPage() {
               </CardContent>
             </Card>
 
-            <Card>
+            <Card className="border shadow-none">
               <CardHeader className="flex flex-row items-center gap-2 pb-3">
                 <AlertTriangle className="h-4 w-4 text-amber-500" />
-                <CardTitle className="text-base font-medium">Low Stock Alerts</CardTitle>
+                <CardTitle className="text-base font-semibold">Low Stock Alerts</CardTitle>
               </CardHeader>
               <CardContent>
                 <div className="space-y-3">
@@ -214,7 +214,7 @@ export default function DashboardPage() {
                       </span>
                     </div>
                   ))}
-                  <Link href="/inventory">
+                  <Link href="/dashboard/inventory">
                     <Button variant="outline" size="sm" className="w-full mt-2">
                       Manage Inventory
                     </Button>
