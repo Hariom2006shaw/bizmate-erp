@@ -37,6 +37,7 @@ import type { Tables } from '@/types/database'
 import { toast } from 'sonner'
 
 export default function InventoryPage() {
+  const { user } = useAuth()
   const [items, setItems] = useState<Tables<'items'>[]>([])
   const [categories, setCategories] = useState<Tables<'item_categories'>[]>([])
   const [isLoading, setIsLoading] = useState(true)
