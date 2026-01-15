@@ -3,29 +3,31 @@
 import { useState, useEffect } from 'react'
 import { useParams, useRouter } from 'next/navigation'
 import { DashboardLayout } from '@/components/layout'
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
+import { Card, CardContent } from '@/components/ui/card'
 import { Button } from '@/components/ui/button'
 import { 
   ArrowLeft, 
   Download, 
-  Send, 
   MessageCircle, 
   Printer,
   Edit,
   MoreVertical,
-  FileText
+  Send,
+  Copy,
+  Share2
 } from 'lucide-react'
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import { formatCurrency, formatDate } from '@/lib/constants'
 import type { Tables } from '@/types/database'
-import { usePDFGenerator, type InvoiceData, type BusinessSettings } from '@/hooks/use-pdf-generator'
+import { usePDFGenerator } from '@/hooks/usePDFGenerator'
 import { toast } from 'sonner'
 
 export default function InvoiceViewPage() {
@@ -39,7 +41,7 @@ export default function InvoiceViewPage() {
   const [isLoading, setIsLoading] = useState(true)
   const [isGenerating, setIsGenerating] = useState(false)
   
-  const { generatePDF } = usePDFGenerator()
+  const { generatePDF, shareInvoice, numberToWords } = usePDFGenerator()
 
   useEffect(() => {
     fetchInvoiceData()
@@ -83,69 +85,87 @@ export default function InvoiceViewPage() {
     setBusinessSettings(data)
   }
 
+  const prepareInvoiceData = () => {
+    if (!invoice) return null
+    
+    return {
+      invoice_number: invoice.invoice_number,
+      invoice_type: invoice.invoice_type,
+      invoice_date: invoice.invoice_date,
+      due_date: invoice.due_date,
+      party_name: invoice.party_name,
+      party_address: invoice.party_address,
+      party_gst: invoice.party_gst,
+      party_state: invoice.party_state,
+      party_state_code: invoice.party_state_code,
+      subtotal: invoice.subtotal,
+      discount_amount: invoice.discount_amount,
+      cgst_amount: invoice.cgst_amount,
+      sgst_amount: invoice.sgst_amount,
+      igst_amount: invoice.igst_amount,
+      total_tax: invoice.total_tax,
+      round_off: invoice.round_off,
+      grand_total: invoice.grand_total,
+      notes: invoice.notes,
+      terms: invoice.terms,
+      items: invoiceItems.map(item => ({
+        item_name: item.item_name,
+        hsn_code: item.hsn_code,
+        quantity: item.quantity,
+        unit: item.unit,
+        rate: item.rate,
+        discount: item.discount,
+        discount_type: item.discount_type as 'percentage' | 'amount',
+        tax_rate: item.tax_rate,
+        cgst_amount: item.cgst_amount,
+        sgst_amount: item.sgst_amount,
+        igst_amount: item.igst_amount,
+        total: item.total,
+      })),
+    }
+  }
+
+  const prepareBusinessData = () => {
+    if (!businessSettings) {
+      return {
+        business_name: 'Your Business',
+        state: 'Maharashtra',
+      }
+    }
+    
+    return {
+      business_name: businessSettings.business_name,
+      gst_number: businessSettings.gst_number,
+      pan_number: businessSettings.pan_number,
+      address: businessSettings.address,
+      city: businessSettings.city,
+      state: businessSettings.state,
+      state_code: businessSettings.state_code,
+      pincode: businessSettings.pincode,
+      phone: businessSettings.phone,
+      email: businessSettings.email,
+      logo_url: businessSettings.logo_url,
+      bank_name: businessSettings.bank_name,
+      account_number: businessSettings.account_number,
+      ifsc_code: businessSettings.ifsc_code,
+      upi_id: businessSettings.upi_id,
+      terms_and_conditions: businessSettings.terms_and_conditions,
+    }
+  }
+
   const handleDownloadPDF = () => {
-    if (!invoice || !businessSettings) {
-      toast.error('Please set up your business settings first')
+    const invoiceData = prepareInvoiceData()
+    const businessData = prepareBusinessData()
+    
+    if (!invoiceData) {
+      toast.error('Invoice data not available')
       return
     }
 
     setIsGenerating(true)
 
     try {
-      const invoiceData: InvoiceData = {
-        invoice_number: invoice.invoice_number,
-        invoice_type: invoice.invoice_type,
-        invoice_date: invoice.invoice_date,
-        due_date: invoice.due_date,
-        party_name: invoice.party_name,
-        party_address: invoice.party_address,
-        party_gst: invoice.party_gst,
-        party_state: invoice.party_state,
-        party_state_code: invoice.party_state_code,
-        subtotal: invoice.subtotal,
-        cgst_amount: invoice.cgst_amount,
-        sgst_amount: invoice.sgst_amount,
-        igst_amount: invoice.igst_amount,
-        total_tax: invoice.total_tax,
-        round_off: invoice.round_off,
-        grand_total: invoice.grand_total,
-        notes: invoice.notes,
-        terms: invoice.terms,
-        items: invoiceItems.map(item => ({
-          item_name: item.item_name,
-          hsn_code: item.hsn_code,
-          quantity: item.quantity,
-          unit: item.unit,
-          rate: item.rate,
-          discount: item.discount,
-          discount_type: item.discount_type,
-          tax_rate: item.tax_rate,
-          cgst_amount: item.cgst_amount,
-          sgst_amount: item.sgst_amount,
-          igst_amount: item.igst_amount,
-          total: item.total,
-        })),
-      }
-
-      const settings: BusinessSettings = {
-        business_name: businessSettings.business_name,
-        gst_number: businessSettings.gst_number,
-        pan_number: businessSettings.pan_number,
-        address: businessSettings.address,
-        city: businessSettings.city,
-        state: businessSettings.state,
-        state_code: businessSettings.state_code,
-        pincode: businessSettings.pincode,
-        phone: businessSettings.phone,
-        email: businessSettings.email,
-        logo_url: businessSettings.logo_url,
-        bank_name: businessSettings.bank_name,
-        account_number: businessSettings.account_number,
-        ifsc_code: businessSettings.ifsc_code,
-        upi_id: businessSettings.upi_id,
-      }
-
-      generatePDF(invoiceData, settings)
+      generatePDF(invoiceData, businessData)
       toast.success('PDF downloaded successfully')
     } catch (error) {
       toast.error('Failed to generate PDF')
@@ -156,14 +176,41 @@ export default function InvoiceViewPage() {
   }
 
   const handleWhatsAppShare = () => {
-    if (!invoice) return
+    const invoiceData = prepareInvoiceData()
+    const businessData = prepareBusinessData()
     
-    const message = `Dear ${invoice.party_name || 'Customer'},\n\nYour invoice ${invoice.invoice_number} for ${formatCurrency(invoice.grand_total)} has been generated.\n\nThank you for your business!\n\n- ${businessSettings?.business_name || 'BizMate'}`
-    const url = `https://wa.me/?text=${encodeURIComponent(message)}`
-    window.parent.postMessage({ type: "OPEN_EXTERNAL_URL", data: { url } }, "*")
+    if (!invoiceData) return
+    
+    shareInvoice(invoiceData, businessData, 'whatsapp')
   }
 
-  const isInterState = invoice?.party_state_code !== businessSettings?.state_code
+  const handleNativeShare = async () => {
+    const invoiceData = prepareInvoiceData()
+    const businessData = prepareBusinessData()
+    
+    if (!invoiceData) return
+    
+    const result = await shareInvoice(invoiceData, businessData, 'native')
+    if (result?.message) {
+      toast.success(result.message)
+    }
+  }
+
+  const handleCopyLink = async () => {
+    const invoiceData = prepareInvoiceData()
+    const businessData = prepareBusinessData()
+    
+    if (!invoiceData) return
+    
+    const result = await shareInvoice(invoiceData, businessData, 'copy')
+    if (result?.success) {
+      toast.success(result.message || 'Copied to clipboard!')
+    } else {
+      toast.error(result?.message || 'Failed to copy')
+    }
+  }
+
+  const isInterState = invoice?.igst_amount && invoice.igst_amount > 0
 
   const statusColors = {
     draft: 'bg-gray-100 text-gray-700 border-gray-200',
@@ -210,8 +257,8 @@ export default function InvoiceViewPage() {
               </Button>
             </Link>
             <div>
-              <div className="flex items-center gap-3">
-                <h1 className="text-2xl font-bold text-gray-900">{invoice.invoice_number}</h1>
+              <div className="flex items-center gap-3 flex-wrap">
+                <h1 className="text-xl sm:text-2xl font-bold text-gray-900">{invoice.invoice_number}</h1>
                 <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium border ${statusColors[invoice.status]}`}>
                   {invoice.status}
                 </span>
@@ -227,15 +274,15 @@ export default function InvoiceViewPage() {
             <Button
               onClick={handleDownloadPDF}
               disabled={isGenerating}
-              className="gap-2 bg-red-600 hover:bg-red-700 h-10 px-4 rounded-lg shadow-sm"
+              className="gap-2 bg-red-600 hover:bg-red-700 h-10 px-4 rounded-lg shadow-sm flex-1 sm:flex-none"
             >
               <Download className="h-4 w-4" />
               {isGenerating ? 'Generating...' : 'Download PDF'}
             </Button>
             
-            <Button variant="outline" className="gap-2 h-10 rounded-lg border-gray-200" onClick={handleWhatsAppShare}>
+            <Button variant="outline" className="gap-2 h-10 rounded-lg border-gray-200 flex-1 sm:flex-none" onClick={handleWhatsAppShare}>
               <MessageCircle className="h-4 w-4" />
-              <span className="hidden sm:inline">Share</span>
+              WhatsApp
             </Button>
             
             <DropdownMenu>
@@ -245,6 +292,15 @@ export default function InvoiceViewPage() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align="end" className="w-48">
+                <DropdownMenuItem className="gap-2 h-10" onClick={handleNativeShare}>
+                  <Share2 className="h-4 w-4" />
+                  Share
+                </DropdownMenuItem>
+                <DropdownMenuItem className="gap-2 h-10" onClick={handleCopyLink}>
+                  <Copy className="h-4 w-4" />
+                  Copy Link
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem className="gap-2 h-10">
                   <Edit className="h-4 w-4" />
                   Edit Invoice
@@ -264,10 +320,10 @@ export default function InvoiceViewPage() {
 
         <Card className="bg-white border border-gray-200 shadow-sm rounded-xl overflow-hidden">
           <div className="bg-red-600 h-2"></div>
-          <CardContent className="p-6 md:p-8">
+          <CardContent className="p-4 md:p-6 lg:p-8">
             <div className="flex flex-col md:flex-row md:justify-between gap-6 mb-8">
               <div>
-                <h2 className="text-xl font-bold text-gray-900">{businessSettings?.business_name || 'Your Business'}</h2>
+                <h2 className="text-lg md:text-xl font-bold text-gray-900">{businessSettings?.business_name || 'Your Business'}</h2>
                 {businessSettings?.address && <p className="text-sm text-gray-600 mt-1">{businessSettings.address}</p>}
                 {businessSettings?.city && (
                   <p className="text-sm text-gray-600">
@@ -306,7 +362,7 @@ export default function InvoiceViewPage() {
               </div>
             </div>
 
-            <div className="overflow-x-auto">
+            <div className="hidden md:block overflow-x-auto">
               <table className="w-full">
                 <thead>
                   <tr className="bg-gray-50">
@@ -351,11 +407,39 @@ export default function InvoiceViewPage() {
               </table>
             </div>
 
+            <div className="md:hidden space-y-3">
+              {invoiceItems.map((item, index) => (
+                <div key={item.id} className="bg-gray-50 rounded-xl p-4">
+                  <div className="flex justify-between items-start mb-2">
+                    <div className="flex-1 min-w-0">
+                      <p className="font-medium text-gray-900 truncate">{item.item_name}</p>
+                      {item.hsn_code && <p className="text-xs text-gray-500 font-mono-nums">HSN: {item.hsn_code}</p>}
+                    </div>
+                    <span className="text-sm font-bold font-mono-nums text-gray-900 ml-2">{formatCurrency(item.total)}</span>
+                  </div>
+                  <div className="grid grid-cols-3 gap-2 text-xs">
+                    <div>
+                      <p className="text-gray-500">Qty</p>
+                      <p className="font-medium font-mono-nums">{item.quantity} {item.unit}</p>
+                    </div>
+                    <div>
+                      <p className="text-gray-500">Rate</p>
+                      <p className="font-medium font-mono-nums">{formatCurrency(item.rate)}</p>
+                    </div>
+                    <div>
+                      <p className="text-gray-500">Tax</p>
+                      <p className="font-medium font-mono-nums">{item.tax_rate}%</p>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
             <div className="flex flex-col md:flex-row md:justify-between gap-6 mt-8 pt-6 border-t border-gray-200">
               <div className="max-w-sm">
                 <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">Amount in Words</p>
                 <p className="text-sm text-gray-700 font-medium">
-                  {new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(Math.round(invoice.grand_total))} Rupees Only
+                  {numberToWords(invoice.grand_total)}
                 </p>
                 
                 {(businessSettings?.bank_name || businessSettings?.account_number) && (
@@ -374,6 +458,12 @@ export default function InvoiceViewPage() {
                   <span className="text-gray-500">Subtotal</span>
                   <span className="font-mono-nums text-gray-900">{formatCurrency(invoice.subtotal)}</span>
                 </div>
+                {invoice.discount_amount > 0 && (
+                  <div className="flex justify-between text-sm">
+                    <span className="text-gray-500">Discount</span>
+                    <span className="font-mono-nums text-green-600">-{formatCurrency(invoice.discount_amount)}</span>
+                  </div>
+                )}
                 {!isInterState ? (
                   <>
                     <div className="flex justify-between text-sm">
