@@ -46,17 +46,17 @@
 }
 
 :root {
-  --radius: 0.5rem;
-  --background: #f3f4f6;
-  --foreground: #1f2937;
+  --radius: 0.625rem;
+  --background: #f9fafb;
+  --foreground: #111827;
   --card: #ffffff;
-  --card-foreground: #1f2937;
+  --card-foreground: #111827;
   --popover: #ffffff;
-  --popover-foreground: #1f2937;
+  --popover-foreground: #111827;
   --primary: #dc2626;
   --primary-foreground: #ffffff;
   --secondary: #f3f4f6;
-  --secondary-foreground: #1f2937;
+  --secondary-foreground: #111827;
   --muted: #f3f4f6;
   --muted-foreground: #6b7280;
   --accent: #fef2f2;
@@ -71,7 +71,7 @@
   --chart-4: #fca5a5;
   --chart-5: #fecaca;
   --sidebar: #ffffff;
-  --sidebar-foreground: #1f2937;
+  --sidebar-foreground: #111827;
   --sidebar-primary: #dc2626;
   --sidebar-primary-foreground: #ffffff;
   --sidebar-accent: #fef2f2;
@@ -127,7 +127,8 @@
     @apply border-border outline-ring/50;
   }
   body {
-    @apply bg-background text-foreground font-sans;
+    @apply bg-background text-foreground font-sans antialiased;
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
   }
   
   input[type="number"] {
@@ -167,5 +168,13 @@
   
   .scrollbar-thin::-webkit-scrollbar-thumb:hover {
     background: var(--foreground);
+  }
+  
+  .safe-area-bottom {
+    padding-bottom: env(safe-area-inset-bottom, 0);
+  }
+  
+  .safe-area-top {
+    padding-top: env(safe-area-inset-top, 0);
   }
 }
